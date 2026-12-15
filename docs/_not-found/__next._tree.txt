@@ -1,0 +1,4 @@
+:HL["/speakwiseAi/_next/static/chunks/1ol7f-mippyes.css","style"]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
+0:{"b":"Cfed20qqfbDXu08bZMhQe","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

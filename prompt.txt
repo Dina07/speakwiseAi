@@ -1,0 +1,258 @@
+SPEAKWISE AI - PERSONAL LAPTOP PROJECT HANDOFF AND DEVELOPMENT PROMPT
+===================================================================
+
+Use this document as context for an AI coding assistant working on my personal
+laptop. If the project source files are available, inspect them and the
+requirements before making changes. Do not assume this document alone is the
+source code. If only this prompt is available, use it together with
+requirement.txt to recreate the application and clearly distinguish completed
+work from requested features.
+
+1. PROJECT OVERVIEW
+-------------------
+
+Project: SpeakWise AI
+Tagline: Speak Better. Communicate Smarter. Grow Confidently.
+Project owner: Dhinagaran Dhamodaran
+Purpose: A personal English-speaking and workplace communication coach that
+helps with grammar, pronunciation, vocabulary, fluency, confidence, meetings,
+business conversations, and practical communication skills.
+
+This is intended primarily for one person on a personal laptop. The display
+name is configurable; it must not be hardcoded to the owner's name. The app
+must remain useful without any API key, AI endpoint, model download, or Ollama.
+An optional AI provider can offer more flexible, natural responses.
+
+The original detailed product vision is in requirement.txt. It describes a
+larger, production-oriented application; do not mistake every requested
+feature in that file for functionality already implemented. Preserve the
+single-user, no-key built-in experience when developing further.
+
+2. EXISTING TECHNOLOGY AND PROJECT STRUCTURE
+--------------------------------------------
+
+Current implementation:
+- Next.js with App Router and server route handlers.
+- React, TypeScript strict mode, CSS, Lucide icons, and Zod validation.
+- Node.js and npm; package versions and scripts are in package.json and
+  package-lock.json.
+- Responsive dark-themed interface; the current implementation uses custom CSS
+  rather than claiming that Tailwind CSS or shadcn/ui are already installed.
+- Browser speech recognition when supported, typed input as a fallback, and
+  browser speech synthesis for spoken coach responses.
+- Optional OpenAI-compatible chat-completions API integration.
+- Built-in, rule-based exercises that work without an AI service.
+
+Key files:
+- app/page.tsx: entry page; reads and supplies the configured display name.
+- app/layout.tsx and app/globals.css: document layout and visual styling.
+- app/api/coach/route.ts: request validation, mode selection, and provider call.
+- components/speakwise-app.tsx: navigation, dashboard, and application shell.
+- components/engine-select.tsx: Automatic, Built-in practice, and AI selection.
+- components/workbench.tsx: text coaching pages and result display.
+- components/voice-session.tsx: browser voice/text session and roleplay UI.
+- lib/practice.ts: predefined offline practice and its limitations.
+- lib/display-name.ts: reads USERNAME from app environment files.
+- scripts/start.mjs: production startup and optional Ollama startup.
+- tests/practice.test.mjs and tests/start.test.mjs: focused existing tests.
+- .env.example: safe configuration template; keep real credentials elsewhere.
+- README.md: current setup instructions and limitations.
+- requirement.txt: the original comprehensive product requirements.
+
+Read AGENTS.md if present. Its Next.js-specific guidance asks an assistant to
+consult the installed Next.js documentation before modifying the application.
+Do not delete or overwrite user changes or existing personal configuration.
+
+3. CURRENT FEATURES AND HONEST LIMITATIONS
+------------------------------------------
+
+Navigation includes Dashboard, AI Voice Trainer, Pronunciation Lab, Grammar
+Coach, Vocabulary Builder, Fluency Training, Business Communication, Meeting
+Analyzer, Roleplay Simulator, Mistake History, Progress Analytics, Personal
+Learning Plan, and Settings. Some of these are only informational/empty states,
+not fully developed modules.
+
+The dashboard uses empty states instead of fabricated scores or activity.
+It does not currently have persistent assessment data.
+
+Practice mode selector:
+- Automatic: use the configured AI provider when OPENAI_API_KEY is nonempty;
+  otherwise use built-in practice. An unavailable or failed provider produces
+  an explicit error, not a silent fallback. The user can choose Built-in
+  practice to continue.
+- Built-in practice: no AI API request or model is required. Responses are
+  labeled as predefined guidance.
+- AI provider: use the configured OpenAI-compatible endpoint, including an
+  explicitly configured local endpoint. An external provider needs a key.
+  AI responses are labeled as such. Never expose the key to the browser.
+
+The current built-in grammar checker recognizes one specific example sentence
+and cannot judge arbitrary sentences. The vocabulary set covers blocker,
+clarify, prioritize, and follow up, plus matching topic words. Roleplay and
+conversation use fixed prompts, not intelligent dialogue. Pronunciation provides
+general practice instructions only; it does not assess audio or accents. Built-in
+meeting mode does not analyze transcripts. Never imply these limitations are
+fully implemented or report invented results.
+
+AI-assisted text coaching can handle conversation, grammar, vocabulary,
+pronunciation guidance, roleplay, and meeting transcript prompts when a provider
+is configured and reachable. Text-only analysis cannot evaluate actual
+pronunciation, audio timestamps, emotion, or speaker identity. Results are not
+stored in a database.
+
+Browser voice capability depends on browser support and permissions. Speech
+recognition may send audio to the browser vendor even when built-in mode is
+selected. It is not a full real-time streaming voice API, a phoneme-level speech
+assessment, or proof of offline speech processing.
+
+Settings currently allow a feedback preference stored in the browser. The app
+does not yet implement account authentication, Prisma/PostgreSQL models or
+migrations, persistent training sessions, learning history, scores, speech
+assessment, recording uploads, cloud audio storage, PDF reports, Teams
+integration, or complete personalized analytics. There are focused automated
+tests, but not a complete integration or end-to-end suite.
+
+4. MOVE THE EXISTING PROJECT TO A PERSONAL LAPTOP
+-------------------------------------------------
+
+Copy the project folder, including its source, package.json, package-lock.json,
+README.md, requirement.txt, and this prompt. Do not copy node_modules, .next,
+build caches, or tsconfig.tsbuildinfo. Reinstall dependencies on the laptop.
+
+Do not send, upload, paste into prompts, or commit .env or .env.local when
+they contain API keys or private endpoints. Transfer needed credentials
+separately using a secure method, or create a fresh key directly on the laptop.
+If a credential has been exposed in a shared file, rotate it with its provider.
+Check the destination machine's policies before installing tools or using an
+external AI provider.
+
+- A current Node.js LTS version with npm. Node.js 22.6 or newer is required for
+  the current practice test command; a newer supported LTS is recommended.
+- A modern browser. Microphone and speech features depend on browser support.
+- Internet for npm install. Built-in coaching does not require an AI API or
+  model download after dependencies are installed; other browser features such
+  as externally hosted fonts or speech services may still use the network.
+
+On Windows, open PowerShell in the copied project folder and run:
+
+  npm install
+  Copy-Item .env.example .env.local
+  npm run dev
+
+Only copy the example to .env.local if .env.local does not already exist. Do
+not overwrite a configuration that the user wants to keep. Set USERNAME in
+.env.local to the desired display name; leaving it blank shows User.
+Open http://localhost:9999.
+
+For production-style local use:
+
+  npm run build
+  npm run start
+
+The application binds to 127.0.0.1 port 9999 by default. Stop the development
+server before starting another instance on the same port. npm run start needs
+an existing production build. Built-in exercises do not require Ollama.
+
+5. ENVIRONMENT VARIABLES AND AI OPTIONS
+---------------------------------------
+
+Use .env or .env.local and restart the app after changing settings.
+.env.local overrides .env, including blank values. The name is explicitly
+read from .env.local and then .env so Windows' system USERNAME does not
+accidentally replace the application's configured name.
+
+Example configuration (placeholders only; never use a real key in this file):
+
+  USERNAME=User
+  OPENAI_BASE_URL=https://api.openai.com/v1
+  OPENAI_MODEL=gpt-4o-mini
+  OPENAI_API_KEY=
+
+With the key empty, Automatic uses built-in exercises. To use an external
+OpenAI-compatible provider, configure its API base URL, supported model or
+deployment name, and a valid key locally. Cloud usage may incur charges and
+sends submitted text to the provider. Obtain permission before sending
+confidential meeting data. Different providers can require specific API
+formats; verify compatibility rather than assuming it.
+
+Azure OpenAI can use a resource URL or its /openai/v1 API root, with the Azure
+deployment name as OPENAI_MODEL. If Azure public access is disabled, an API key
+alone does not bypass network restrictions: the laptop needs authorized
+private-endpoint access and correct DNS, or the administrator must provide
+another approved access route. Never bypass a corporate security policy.
+
+Ollama is optional, not a prerequisite. If an approved local Ollama
+installation and model already exist, configure an appropriate local /v1 URL
+and model and choose AI provider. Automatic mode depends on the presence of
+OPENAI_API_KEY and therefore does not automatically select a keyless Ollama
+provider. START_OLLAMA=true opts into starting/reusing a standard local Ollama
+service with npm run start; it is not started by default. Do not download or
+install Ollama without the user's approval and any required device-policy approval.
+
+6. DEVELOPMENT GOALS AND PRIORITIES
+------------------------------------
+
+Extend the app incrementally, prioritizing useful personal-laptop workflows:
+
+1. Make built-in grammar practice genuinely useful with explicit lessons,
+   varied exercises, answer checking only where rules are reliable, and clear
+   explanations of uncertainty.
+2. Expand the offline vocabulary catalog with meanings, example sentences,
+   practical exercises, and locally persisted progress if the user approves.
+3. Add several named, preset workplace scenarios with clear turn-by-turn
+   prompts. Do  not call fixed prompts AI-generated or claim to assess responses.
+4. Improve the optional AI voice coaching experience using only supported
+   browser/provider APIs, with clear permission and privacy explanations.
+5. Add personal progress history and settings with an appropriate local storage
+   design, export/deletion options, and user consent; do not fabricate results.
+6. Add real pronunciation assessment only through a supported audio assessment
+   integration. Respect all valid English accents and focus on intelligibility.
+7. Add meeting analysis only for authorized input. For audio features, obtain
+   consent and implement storage and deletion safeguards first. Identify the
+   user's speaker contributions before attributing feedback.
+8. Add broader tests and accessibility improvements as capabilities grow.
+
+Consult requirement.txt for the full intended features, design, data model,
+privacy considerations, and long-term scope. Its enterprise services and
+authentication are future options, not prerequisites for this personal app.
+Ask before making a consequential architecture or privacy decision.
+
+7.QUALITY, SECURITY, AND VALIDATION
+- Be truthful about what is implemented and how a result was produced.
+- Never fabricate scores, assessments, mistakes, analytics, transcripts, or
+  successful provider results.
+- Do not infer pronunciation from text or emotion/confidence from audio alone.
+- Handle provider failures explicitly and preserve a user-selectable no-key
+  path. Do not silently substitute predefined output for failed AI responses.
+- Keep secrets server-side and out of logs, generated files, prompts, and git.
+- Treat personal recordings and transcripts as sensitive. Do not send them to
+  external services without informed user choice.
+- Preserve accessible controls, responsive layout, strict typing, and the
+  existing visual design. Do not add fake buttons.
+- Make targeted changes, update directly related documentation, and avoid
+  changing unrelated user work.
+- Run the smallest relevant tests and validate actual behavior.
+
+Existing validation commands:
+
+  npm run test:practice
+  npm run test:start
+  npm run lint
+  npm run typecheck
+  npm run build
+
+When AI is unavailable, test the API's built-in mode with ordinary test inputs
+and separately verify provider failure handling. A mock provider can exercise
+the AI request path, but must be clearly identified as a mock, not real AI.
+For browser voice changes, verify browser support and microphone permissions;
+do not claim a microphone or provider integration was tested if it was not.
+
+8. INSTRUCTION TO THE CODING ASSISTANT
+--------------------------------------
+
+Inspect the existing source and requirement.txt first. Preserve existing
+personal work and private configuration. Continue implementing the user's
+next requested change rather than merely proposing a plan. If starting from
+only this prompt, create the application in stages and report exactly what was
+actually built and verified. Keep built-in practice functional without a key,
+make AI optional, and clearly state any remaining limitations or blockers.

@@ -1,0 +1,36 @@
+{
+  "name": "speakwise-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SpeakWise AI - personal English speaking and workplace communication coach.",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 9999",
+    "build": "next build",
+    "build:pages": "node scripts/build-pages.mjs",
+    "start": "node scripts/start.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test:practice": "node --experimental-strip-types --no-warnings --test tests/practice.test.mjs",
+    "test:start": "node --test tests/start.test.mjs",
+    "test": "npm run test:practice && npm run test:start"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "lucide-react": "0.577.0",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.1",
+    "typescript": "5.9.3"
+  }
+}
