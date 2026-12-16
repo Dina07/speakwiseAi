@@ -71,8 +71,7 @@ Azure OpenAI: use the resource's `/openai/v1` root as `OPENAI_BASE_URL` and the 
 | --- | --- | --- |
 | Grammar Coach | 6 lessons with rules, examples, 18 exercises with exact answer checking; pattern checker for 15 common mistakes plus 3 regional-usage clarity notes | Full text review |
 | Vocabulary Builder | 24 workplace words across 5 topics: meaning, example, Listen, meaning quiz, a check that your sentence contains the word | Explain any word or improve a sentence |
-| Roleplay Simulator | 5 named scenarios with fixed turn-by-turn lines and tips, then a self-review checklist | AI plays the other person, with a short coach tip |
-| AI Voice Trainer | Fixed sequence of 8 conversation prompts | Free conversation |
+| **Live Coach** (home) | Hands-free voice loop with fixed questions or fixed scenario lines (cannot correct you) | Hands-free spoken conversation on 8 topics/workplace roleplays: replies aloud, corrects one mistake per turn with a correction card, asks you to repeat, end-of-session summary |
 | Pronunciation Lab | 5 drills with model audio from browser speech synthesis | Word-stress and linking tips **from text only** |
 | Fluency Training | Timed talk with live dictation; word count and words-per-minute calculated from the recognized text | — |
 | Business Communication | Sentence-length measurements, pattern check, phrase bank | Rewrite with explanations |

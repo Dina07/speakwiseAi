@@ -4,11 +4,7 @@ import {
   AudioLines,
   BookOpen,
   Briefcase,
-  ClipboardList,
-  History,
-  LayoutDashboard,
   Menu,
-  MessagesSquare,
   Mic,
   Settings as SettingsIcon,
   Sparkles,
@@ -35,7 +31,8 @@ import {
   type ProviderStatus,
 } from "./coach-client";
 import { EngineSelect } from "./engine-select";
-import { VoiceSession } from "./voice-session";
+import { LiveCoach } from "./live-coach";
+import { speakAsync, useVoices } from "./speech";
 import {
   BusinessCommunication,
   FluencyTraining,
@@ -45,61 +42,89 @@ import {
   VocabularyBuilder,
 } from "./workbench";
 
-type PageId =
-  | "dashboard"
-  | "voice"
-  | "pronunciation"
-  | "grammar"
-  | "vocabulary"
-  | "fluency"
-  | "business"
-  | "meeting"
-  | "roleplay"
-  | "mistakes"
-  | "progress"
-  | "plan"
-  | "settings";
+type PageId = "coach" | "grammar" | "vocabulary" | "pronunciation" | "fluency" | "business" | "meeting" | "progress" | "settings";
 
-const PAGES: { id: PageId; label: string; icon: LucideIcon; blurb: string }[] = [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, blurb: "Your practice home." },
-  { id: "voice", label: "AI Voice Trainer", icon: Mic, blurb: "Speak or type a practice conversation." },
-  { id: "pronunciation", label: "Pronunciation Lab", icon: AudioLines, blurb: "Drills for clear, easily understood speech." },
-  { id: "grammar", label: "Grammar Coach", icon: SpellCheck, blurb: "Lessons, exercises, and a pattern checker." },
-  { id: "vocabulary", label: "Vocabulary Builder", icon: BookOpen, blurb: "Workplace words with meanings and practice." },
-  { id: "fluency", label: "Fluency Training", icon: Timer, blurb: "Timed speaking on everyday work topics." },
-  { id: "business", label: "Business Communication", icon: Briefcase, blurb: "Check and improve workplace messages." },
-  { id: "meeting", label: "Meeting Analyzer", icon: Users, blurb: "Review meeting notes or transcripts you are allowed to share." },
-  { id: "roleplay", label: "Roleplay Simulator", icon: MessagesSquare, blurb: "Practise named workplace scenarios turn by turn." },
-  { id: "mistakes", label: "Mistake History", icon: History, blurb: "Saved mistakes to review." },
-  { id: "progress", label: "Progress Analytics", icon: TrendingUp, blurb: "Your practice over time." },
-  { id: "plan", label: "Personal Learning Plan", icon: ClipboardList, blurb: "A routine you can follow." },
-  { id: "settings", label: "Settings", icon: SettingsIcon, blurb: "Preferences stored in this browser." },
+type PageInfo = { id: PageId; label: string; icon: LucideIcon; blurb: string; group: "talk" | "practice" | "you" };
+
+const PAGES: PageInfo[] = [
+  { id: "coach", label: "Live Coach", icon: Mic, blurb: "Talk with your coach. It listens, replies, and helps you fix mistakes.", group: "talk" },
+  { id: "grammar", label: "Grammar", icon: SpellCheck, blurb: "Short lessons, quick exercises, and a sentence checker.", group: "practice" },
+  { id: "vocabulary", label: "Vocabulary", icon: BookOpen, blurb: "Useful workplace words with meanings and a quiz.", group: "practice" },
+  { id: "pronunciation", label: "Pronunciation", icon: AudioLines, blurb: "Listen to model phrases and practise tricky sounds.", group: "practice" },
+  { id: "fluency", label: "Fluency", icon: Timer, blurb: "Speak for one minute without stopping.", group: "practice" },
+  { id: "business", label: "Emails & messages", icon: Briefcase, blurb: "Make your work messages clear and polite.", group: "practice" },
+  { id: "meeting", label: "Meeting notes", icon: Users, blurb: "Get feedback on notes or transcripts you're allowed to share.", group: "practice" },
+  { id: "progress", label: "My progress", icon: TrendingUp, blurb: "A simple weekly routine to follow.", group: "you" },
+  { id: "settings", label: "Settings", icon: SettingsIcon, blurb: "AI coach, voice, and preferences.", group: "you" },
+];
+
+const GROUPS: { id: PageInfo["group"]; label: string }[] = [
+  { id: "talk", label: "Talk" },
+  { id: "practice", label: "Practice" },
+  { id: "you", label: "You" },
 ];
 
 const FEEDBACK_STYLES = ["balanced", "gentle", "direct"] as const;
 const ENGINE_VALUES = ["auto", "builtin", "ai"] as const;
+const LISTEN_LANGS = [
+  { id: "en-IN", label: "English (India)" },
+  { id: "en-US", label: "English (US)" },
+  { id: "en-GB", label: "English (UK)" },
+  { id: "en-AU", label: "English (Australia)" },
+] as const;
+const PAUSES = [
+  { ms: 1500, label: "Short (1.5 s)" },
+  { ms: 2500, label: "Normal (2.5 s)" },
+  { ms: 4000, label: "Long (4 s) — time to think" },
+] as const;
 
 export type Preferences = {
   feedbackStyle: FeedbackStyle;
   speakReplies: boolean;
   speechRate: number;
+  listenLang: string;
+  pauseMs: number;
+  name: string;
 };
 
+const DEFAULT_PREFS: Preferences = {
+  feedbackStyle: "balanced",
+  speakReplies: true,
+  speechRate: 1,
+  listenLang: "en-IN",
+  pauseMs: 2500,
+  name: "",
+};
+
+function defaultListenLang(): string {
+  const lang = typeof navigator === "undefined" ? "" : navigator.language;
+  return LISTEN_LANGS.some((l) => l.id === lang) ? lang : "en-IN";
+}
+
 export function SpeakWiseApp({ displayName }: { displayName: string }) {
-  const [page, setPage] = useState<PageId>("dashboard");
+  const [page, setPage] = useState<PageId>("coach");
   const [menuOpen, setMenuOpen] = useState(false);
   const [engine, setEngine] = useState<Engine>("auto");
   const [status, setStatus] = useState<ProviderStatus | null>(null);
-  const [prefs, setPrefs] = useState<Preferences>({ feedbackStyle: "balanced", speakReplies: true, speechRate: 1 });
+  const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFS);
 
   useEffect(() => {
     // Browser-only settings are loaded after hydration to avoid a server/client mismatch.
     /* eslint-disable react-hooks/set-state-in-effect */
     setEngine(readSetting("engine", ENGINE_VALUES, "auto"));
+    let name = "";
+    try {
+      name = window.localStorage.getItem("speakwise.name") ?? "";
+    } catch {
+      /* ignore */
+    }
     setPrefs({
       feedbackStyle: readSetting("feedbackStyle", FEEDBACK_STYLES, "balanced"),
       speakReplies: readSetting("speakReplies", ["on", "off"] as const, "on") === "on",
       speechRate: Number(readSetting("speechRate", ["0.8", "0.9", "1", "1.1"] as const, "1")),
+      listenLang: readSetting("listenLang", LISTEN_LANGS.map((l) => l.id), defaultListenLang()),
+      pauseMs: Number(readSetting("pauseMs", PAUSES.map((p) => String(p.ms)), "2500")),
+      name,
     });
     if (STATIC_SITE) {
       setStatus(browserStatus());
@@ -122,10 +147,14 @@ export function SpeakWiseApp({ displayName }: { displayName: string }) {
     writeSetting("feedbackStyle", next.feedbackStyle);
     writeSetting("speakReplies", next.speakReplies ? "on" : "off");
     writeSetting("speechRate", String(next.speechRate));
+    writeSetting("listenLang", next.listenLang);
+    writeSetting("pauseMs", String(next.pauseMs));
+    writeSetting("name", next.name);
   };
 
+  const name = prefs.name.trim() || displayName;
+  const aiOn = engine === "ai" || (engine === "auto" && (status?.hasKey ?? false));
   const current = PAGES.find((p) => p.id === page) ?? PAGES[0];
-  const showsEngine = ["voice", "pronunciation", "grammar", "vocabulary", "business", "meeting", "roleplay"].includes(page);
   const go = (id: PageId) => {
     setPage(id);
     setMenuOpen(false);
@@ -139,41 +168,35 @@ export function SpeakWiseApp({ displayName }: { displayName: string }) {
             <Sparkles size={20} />
           </div>
           <div>
-            <h1>SpeakWise AI</h1>
-            <p>Speak Better. Communicate Smarter.</p>
+            <h1>SpeakWise</h1>
+            <p>Speak better, every day.</p>
           </div>
-          <button
-            type="button"
-            className="btn menu-toggle"
-            style={{ marginLeft: "auto", padding: 6 }}
-            onClick={() => setMenuOpen(false)}
-            aria-label="Close menu"
-          >
+          <button type="button" className="btn ghost menu-toggle" style={{ marginLeft: "auto", padding: 6 }} onClick={() => setMenuOpen(false)} aria-label="Close menu">
             <X size={16} />
           </button>
         </div>
-        <ul className="nav">
-          {PAGES.map(({ id, label, icon: Icon }) => (
-            <li key={id}>
-              <button type="button" aria-current={page === id ? "page" : undefined} onClick={() => go(id)}>
-                <Icon size={17} aria-hidden="true" />
-                {label}
-              </button>
-            </li>
-          ))}
-        </ul>
+        {GROUPS.map((group) => (
+          <div key={group.id} className="nav-group">
+            <div className="nav-label">{group.label}</div>
+            <ul className="nav">
+              {PAGES.filter((p) => p.group === group.id).map(({ id, label, icon: Icon }) => (
+                <li key={id}>
+                  <button type="button" aria-current={page === id ? "page" : undefined} onClick={() => go(id)} className={id === "coach" ? "nav-primary" : undefined}>
+                    <Icon size={18} aria-hidden="true" />
+                    {label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
+      {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
 
       <main className="main">
         <header className="topbar">
-          <div className="row" style={{ alignItems: "flex-start" }}>
-            <button
-              type="button"
-              className="btn menu-toggle"
-              onClick={() => setMenuOpen(true)}
-              aria-label="Open menu"
-              aria-expanded={menuOpen}
-            >
+          <div className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
+            <button type="button" className="btn ghost menu-toggle" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen}>
               <Menu size={18} />
             </button>
             <div>
@@ -181,38 +204,27 @@ export function SpeakWiseApp({ displayName }: { displayName: string }) {
               <p>{current.blurb}</p>
             </div>
           </div>
-          {showsEngine && <EngineSelect value={engine} onChange={changeEngine} status={status} />}
+          <button type="button" className={`pill${aiOn ? " on" : ""}`} onClick={() => go("settings")} title="Change in Settings">
+            <span className={`dot${aiOn ? " on" : ""}`} />
+            {status === null ? "Checking…" : aiOn ? "AI coach on" : "Offline practice"}
+          </button>
         </header>
 
-        {page === "dashboard" && <Dashboard displayName={displayName} status={status} onOpen={go} />}
-        {page === "voice" && <VoiceSession key={`voice-${engine}`} mode="conversation" engine={engine} prefs={prefs} status={status} />}
-        {page === "roleplay" && <VoiceSession key={`roleplay-${engine}`} mode="roleplay" engine={engine} prefs={prefs} status={status} />}
+        {page === "coach" && <LiveCoach name={name} engine={engine} prefs={prefs} status={status} onOpenSettings={() => go("settings")} />}
         {page === "pronunciation" && <PronunciationLab engine={engine} prefs={prefs} />}
         {page === "grammar" && <GrammarCoach engine={engine} prefs={prefs} />}
         {page === "vocabulary" && <VocabularyBuilder engine={engine} prefs={prefs} />}
-        {page === "fluency" && <FluencyTraining />}
+        {page === "fluency" && <FluencyTraining listenLang={prefs.listenLang} />}
         {page === "business" && <BusinessCommunication engine={engine} prefs={prefs} />}
         {page === "meeting" && <MeetingAnalyzer engine={engine} prefs={prefs} />}
-        {page === "mistakes" && (
-          <EmptyPage
-            icon={History}
-            title="No saved mistakes"
-            text="Mistake history is not stored yet. Results from the Grammar Coach and other pages are shown once and are not saved anywhere."
-          />
-        )}
-        {page === "progress" && (
-          <EmptyPage
-            icon={TrendingUp}
-            title="No progress data"
-            text="Progress analytics are not implemented yet. SpeakWise does not record sessions or scores, so there is nothing to chart — and no numbers are made up."
-          />
-        )}
-        {page === "plan" && <LearningPlan onOpen={go} />}
+        {page === "progress" && <Progress onOpen={go} />}
         {page === "settings" && (
           <SettingsPage
             displayName={displayName}
             prefs={prefs}
             onChange={updatePrefs}
+            engine={engine}
+            onEngineChange={changeEngine}
             status={status}
             onKeyChange={() => setStatus(browserStatus())}
           />
@@ -222,120 +234,36 @@ export function SpeakWiseApp({ displayName }: { displayName: string }) {
   );
 }
 
-function EmptyPage({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
-  return (
-    <div className="empty">
-      <Icon size={36} aria-hidden="true" />
-      <h3 style={{ justifyContent: "center", color: "var(--text)" }}>{title}</h3>
-      <p style={{ maxWidth: 520, margin: "0 auto" }}>{text}</p>
-    </div>
-  );
-}
-
-function useSpeechSupport() {
-  const [support, setSupport] = useState<{ recognition: boolean; synthesis: boolean } | null>(null);
-  useEffect(() => {
-    const w = window as unknown as Record<string, unknown>;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSupport({
-      recognition: Boolean(w.SpeechRecognition || w.webkitSpeechRecognition),
-      synthesis: "speechSynthesis" in window,
-    });
-  }, []);
-  return support;
-}
-
-function Dashboard({
-  displayName,
-  status,
-  onOpen,
-}: {
-  displayName: string;
-  status: ProviderStatus | null;
-  onOpen: (id: PageId) => void;
-}) {
-  const speech = useSpeechSupport();
-  const quick: PageId[] = ["voice", "grammar", "vocabulary", "roleplay", "pronunciation", "fluency"];
-  return (
-    <div className="stack" style={{ gap: 18 }}>
-      <section className="card">
-        <h3>Welcome, {displayName}</h3>
-        <p className="muted" style={{ margin: 0 }}>
-          Practise speaking, grammar, vocabulary, and workplace conversations. Built-in practice works without any API key;
-          an AI provider is optional.
-        </p>
-      </section>
-
-      <section className="grid cols-3" aria-label="Start practising">
-        {quick.map((id) => {
-          const p = PAGES.find((x) => x.id === id)!;
-          const Icon = p.icon;
-          return (
-            <button key={id} type="button" className="card" style={{ textAlign: "left", cursor: "pointer" }} onClick={() => onOpen(id)}>
-              <h3>
-                <Icon size={18} aria-hidden="true" /> {p.label}
-              </h3>
-              <span className="muted small">{p.blurb}</span>
-            </button>
-          );
-        })}
-      </section>
-
-      <section className="grid cols-2">
-        <div className="card">
-          <h3>Scores and activity</h3>
-          <div className="empty">No practice data yet. SpeakWise does not store sessions or calculate scores, so none are shown.</div>
-        </div>
-        <div className="card">
-          <h3>This computer</h3>
-          <ul className="clean small">
-            <li>
-              AI provider:{" "}
-              {status
-                ? status.hasKey
-                  ? `${status.provider}, key configured (${status.model})`
-                  : status.local
-                    ? `local endpoint ${status.host} (${status.model}), choose “AI provider” to use it`
-                    : "not configured — built-in practice is used"
-                : "checking…"}
-            </li>
-            <li>
-              Speech recognition:{" "}
-              {speech ? (speech.recognition ? "available in this browser (may send audio to the browser vendor)" : "not available — type instead") : "checking…"}
-            </li>
-            <li>Spoken replies: {speech ? (speech.synthesis ? "available" : "not available") : "checking…"}</li>
-          </ul>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function LearningPlan({ onOpen }: { onOpen: (id: PageId) => void }) {
+function Progress({ onOpen }: { onOpen: (id: PageId) => void }) {
   const routine: { day: string; task: string; page: PageId }[] = [
-    { day: "Monday", task: "One grammar lesson and its exercises", page: "grammar" },
-    { day: "Tuesday", task: "Five vocabulary words: read, quiz, and write a sentence for each", page: "vocabulary" },
-    { day: "Wednesday", task: "One roleplay scenario, spoken aloud", page: "roleplay" },
-    { day: "Thursday", task: "Two pronunciation drills, 10 minutes", page: "pronunciation" },
-    { day: "Friday", task: "One-minute fluency talk, then repeat it and compare word counts", page: "fluency" },
+    { day: "Monday", task: "10 minutes of free conversation with the Live Coach", page: "coach" },
+    { day: "Tuesday", task: "One grammar lesson and its exercises", page: "grammar" },
+    { day: "Wednesday", task: "A work roleplay with the Live Coach (stand-up or client call)", page: "coach" },
+    { day: "Thursday", task: "Five new words: read, quiz, and say a sentence for each", page: "vocabulary" },
+    { day: "Friday", task: "One-minute fluency talk, then try to beat your word count", page: "fluency" },
   ];
   return (
-    <div className="stack">
-      <div className="notice">
-        This is a general suggested routine, not a plan personalised from your data — SpeakWise does not track your results yet.
-      </div>
+    <div className="stack" style={{ gap: 16 }}>
       <div className="card">
-        <h3>Suggested weekly routine (about 15 minutes a day)</h3>
-        <ul className="clean">
+        <h3>Suggested week (about 15 minutes a day)</h3>
+        <ul className="routine">
           {routine.map((r) => (
             <li key={r.day}>
-              <strong>{r.day}:</strong> {r.task}.{" "}
-              <button type="button" className="btn" style={{ padding: "2px 10px", fontSize: 13 }} onClick={() => onOpen(r.page)}>
-                Open
+              <span className="day">{r.day}</span>
+              <span>{r.task}</span>
+              <button type="button" className="btn" onClick={() => onOpen(r.page)}>
+                Start
               </button>
             </li>
           ))}
         </ul>
+      </div>
+      <div className="empty">
+        <TrendingUp size={32} aria-hidden="true" />
+        <p style={{ maxWidth: 520, margin: "8px auto 0" }}>
+          Saved history and progress charts are not available yet, so nothing is tracked or made up. For now, end each Live Coach session
+          with <strong>End &amp; summary</strong> to see what to remember.
+        </p>
       </div>
     </div>
   );
@@ -345,87 +273,151 @@ function SettingsPage({
   displayName,
   prefs,
   onChange,
+  engine,
+  onEngineChange,
   status,
   onKeyChange,
 }: {
   displayName: string;
   prefs: Preferences;
   onChange: (prefs: Preferences) => void;
+  engine: Engine;
+  onEngineChange: (engine: Engine) => void;
   status: ProviderStatus | null;
   onKeyChange: () => void;
 }) {
   const [cleared, setCleared] = useState(false);
+  const voices = useVoices();
+  const [voiceName, setVoiceName] = useState(() => {
+    try {
+      return typeof window === "undefined" ? "" : (window.localStorage.getItem("speakwise.voice") ?? "");
+    } catch {
+      return "";
+    }
+  });
+
   return (
     <div className="grid cols-2">
       <section className="card stack">
-        <h3>Preferences</h3>
+        <h3>AI coach</h3>
+        <EngineSelect value={engine} onChange={onEngineChange} status={status} />
+        {STATIC_SITE ? (
+          <BrowserKeyCard status={status} onKeyChange={onKeyChange} />
+        ) : (
+          <p className="small muted" style={{ margin: 0 }}>
+            {status ? `${status.provider}, model ${status.model}, key ${status.hasKey ? "configured" : "not configured"}.` : "Checking…"} To change it,
+            edit <code>ANTHROPIC_API_KEY</code> / <code>ANTHROPIC_MODEL</code> in <code>.env.local</code> and restart the app.
+          </p>
+        )}
         <label className="field">
-          AI feedback style
+          How strict should the coach be?
           <select value={prefs.feedbackStyle} onChange={(e) => onChange({ ...prefs, feedbackStyle: e.target.value as FeedbackStyle })}>
-            <option value="balanced">Balanced</option>
-            <option value="gentle">Gentle — fewer corrections, more encouragement</option>
-            <option value="direct">Direct — point out every clear mistake</option>
+            <option value="gentle">Gentle — only important mistakes</option>
+            <option value="balanced">Balanced — one useful fix each turn</option>
+            <option value="direct">Direct — correct every clear mistake</option>
           </select>
-          <span className="small muted">Applies to AI provider responses only. Built-in practice is fixed.</span>
+        </label>
+      </section>
+
+      <section className="card stack">
+        <h3>You and your voice</h3>
+        <label className="field">
+          Your name
+          <input
+            type="text"
+            value={prefs.name}
+            placeholder={displayName}
+            maxLength={40}
+            onChange={(e) => onChange({ ...prefs, name: e.target.value })}
+          />
+        </label>
+        <label className="field">
+          Your English accent (helps the browser understand you)
+          <select value={prefs.listenLang} onChange={(e) => onChange({ ...prefs, listenLang: e.target.value })}>
+            {LISTEN_LANGS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Pause before the coach replies
+          <select value={String(prefs.pauseMs)} onChange={(e) => onChange({ ...prefs, pauseMs: Number(e.target.value) })}>
+            {PAUSES.map((p) => (
+              <option key={p.ms} value={p.ms}>
+                {p.label}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="check">
           <input type="checkbox" checked={prefs.speakReplies} onChange={(e) => onChange({ ...prefs, speakReplies: e.target.checked })} />
-          <span>Read coach replies aloud (browser speech synthesis)</span>
+          <span>Coach speaks replies out loud</span>
         </label>
-        <label className="field">
-          Speaking rate
-          <select value={String(prefs.speechRate)} onChange={(e) => onChange({ ...prefs, speechRate: Number(e.target.value) })}>
-            <option value="0.8">Slow</option>
-            <option value="0.9">A little slow</option>
-            <option value="1">Normal</option>
-            <option value="1.1">A little fast</option>
-          </select>
-        </label>
+        <div className="row" style={{ flexWrap: "nowrap" }}>
+          <label className="field" style={{ flex: 1 }}>
+            Coach voice
+            <select
+              value={voiceName}
+              onChange={(e) => {
+                setVoiceName(e.target.value);
+                writeSetting("voice", e.target.value);
+              }}
+            >
+              <option value="">Automatic</option>
+              {voices.map((v) => (
+                <option key={v.name} value={v.name}>
+                  {v.name} ({v.lang})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field" style={{ width: 150 }}>
+            Speed
+            <select value={String(prefs.speechRate)} onChange={(e) => onChange({ ...prefs, speechRate: Number(e.target.value) })}>
+              <option value="0.8">Slow</option>
+              <option value="0.9">A bit slow</option>
+              <option value="1">Normal</option>
+              <option value="1.1">A bit fast</option>
+            </select>
+          </label>
+        </div>
         <div className="row">
+          <button type="button" className="btn" onClick={() => void speakAsync(`Hi ${prefs.name.trim() || displayName}, this is how I sound.`, prefs.speechRate)}>
+            Test voice
+          </button>
           <button
             type="button"
             className="btn danger"
             onClick={() => {
               clearSettings();
-              onChange({ feedbackStyle: "balanced", speakReplies: true, speechRate: 1 });
+              setVoiceName("");
+              onChange({ ...DEFAULT_PREFS, listenLang: defaultListenLang() });
+              onEngineChange("auto");
               onKeyChange();
               setCleared(true);
             }}
           >
-            {STATIC_SITE ? "Reset preferences and remove saved key" : "Reset saved preferences"}
+            {STATIC_SITE ? "Reset everything (removes saved key)" : "Reset preferences"}
           </button>
           {cleared && (
             <span className="small muted" role="status">
-              {STATIC_SITE ? "Preferences reset and key removed." : "Preferences reset."}
+              Done.
             </span>
           )}
         </div>
-        <p className="small muted" style={{ margin: 0 }}>
-          Preferences and the practice mode are stored only in this browser&apos;s local storage.
-        </p>
       </section>
-      {STATIC_SITE ? <BrowserKeyCard status={status} onKeyChange={onKeyChange} /> : (
-      <section className="card stack">
-        <h3>Configuration (read-only)</h3>
-        <ul className="clean small">
-          <li>
-            Display name: <strong>{displayName}</strong> — set <code>USERNAME</code> in <code>.env.local</code> and restart.
-          </li>
-          <li>
-            AI provider:{" "}
-            {status ? `${status.provider} at ${status.host}, model ${status.model}, key ${status.hasKey ? "configured" : "not configured"}` : "unknown"} — for Claude set{" "}
-            <code>ANTHROPIC_API_KEY</code>; for other providers set <code>OPENAI_BASE_URL</code>, <code>OPENAI_MODEL</code>, and <code>OPENAI_API_KEY</code> in <code>.env.local</code>.
-          </li>
-        </ul>
-        <h4>Privacy</h4>
+
+      <section className="card stack" style={{ gridColumn: "1 / -1" }}>
+        <h3>Privacy</h3>
         <ul className="clean small muted">
-          <li>Built-in practice runs on this computer and sends nothing to an AI service.</li>
-          <li>With the AI provider, the text you submit is sent to the configured endpoint.</li>
-          <li>Browser speech recognition may send audio to the browser vendor, whichever mode is selected.</li>
-          <li>Nothing you type or say is saved by SpeakWise.</li>
+          <li>Settings are stored only in this browser.</li>
+          <li>Voice input uses your browser&apos;s speech recognition, which may send audio to the browser maker (for example Google in Chrome).</li>
+          <li>With the AI coach on, the text of what you say or type is sent to Claude. Offline practice sends nothing to an AI service.</li>
+          <li>The coach receives text only, so it cannot judge your pronunciation or accent. Conversations are not saved.</li>
         </ul>
       </section>
-      )}
     </div>
   );
 }
@@ -445,75 +437,77 @@ function BrowserKeyCard({ status, onKeyChange }: { status: ProviderStatus | null
     }
     setBrowserKey(trimmed);
     setKey("");
-    setMessage("Key saved in this browser.");
+    setMessage("Key saved. The AI coach is ready.");
     onKeyChange();
   };
 
   return (
-    <section className="card stack">
-      <h3>Claude API key (this browser only)</h3>
+    <div className="stack" style={{ gap: 10 }}>
       <p className="small" style={{ margin: 0 }}>
-        Status: <strong>{saved ? `key saved, using ${status?.model}` : "no key saved — built-in practice only"}</strong>
+        Claude key: <strong>{saved ? `saved in this browser (${status?.model})` : "not added yet"}</strong>
       </p>
       <form
-        className="stack"
+        className="row"
+        style={{ flexWrap: "nowrap" }}
         onSubmit={(e) => {
           e.preventDefault();
           save();
         }}
       >
-        <label className="field">
-          {saved ? "Replace key" : "Paste your key"}
-          <input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-..." />
-        </label>
-        <label className="field">
-          Model
-          <select
-            value={model}
-            onChange={(e) => {
-              setModel(e.target.value);
-              setBrowserModel(e.target.value);
+        <input
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          placeholder={saved ? "Paste a new key to replace it" : "Paste your Claude API key (sk-ant-…)"}
+          aria-label="Claude API key"
+        />
+        <button type="submit" className="btn primary" disabled={!key.trim()}>
+          Save
+        </button>
+      </form>
+      <label className="field">
+        Model
+        <select
+          value={model}
+          onChange={(e) => {
+            setModel(e.target.value);
+            setBrowserModel(e.target.value);
+            onKeyChange();
+          }}
+        >
+          {CLAUDE_MODELS.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="row">
+        {saved && (
+          <button
+            type="button"
+            className="btn danger"
+            onClick={() => {
+              setBrowserKey("");
+              setMessage("Key removed from this browser.");
               onKeyChange();
             }}
           >
-            {CLAUDE_MODELS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="row">
-          <button type="submit" className="btn primary" disabled={!key.trim()}>
-            Save key
+            Remove key
           </button>
-          {saved && (
-            <button
-              type="button"
-              className="btn danger"
-              onClick={() => {
-                setBrowserKey("");
-                setMessage("Key removed from this browser.");
-                onKeyChange();
-              }}
-            >
-              Remove key
-            </button>
-          )}
-          {message && (
-            <span className="small muted" role="status">
-              {message}
-            </span>
-          )}
-        </div>
-      </form>
-      <ul className="clean small muted">
-        <li>The key is stored only in this browser&apos;s local storage. It is never part of the website or the GitHub repository.</li>
-        <li>AI requests go directly from this browser to api.anthropic.com and use your credit.</li>
-        <li>Anyone who uses this browser profile could read the key. Do not save it on a shared or public computer; use Remove key when done.</li>
-        <li>Set a monthly spend limit in the Claude Console, and delete the key there if you think it was exposed.</li>
-        <li>Built-in practice works without a key. Browser speech recognition may send audio to the browser vendor.</li>
-      </ul>
-    </section>
+        )}
+        {message && (
+          <span className="small muted" role="status">
+            {message}
+          </span>
+        )}
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>
+        The key stays in this browser only (never in the website or GitHub) and is used to call Claude directly. Don&apos;t save it on a shared
+        computer, and set a spend limit in the Claude Console.
+      </p>
+    </div>
   );
 }

@@ -10,6 +10,9 @@ const FALLBACK_MODELS = new Set(["claude-fable-5-1", "claude-opus-5-5", "claude-
 export type SettingHints = { key: string; model: string };
 const ENV_HINTS: SettingHints = { key: "ANTHROPIC_API_KEY in .env.local", model: "ANTHROPIC_MODEL in .env.local" };
 
+/** jsonSchema: ask for structured JSON output that matches this schema. */
+export type CallOptions = { jsonSchema?: Record<string, unknown> };
+
 type MessagesClient = Pick<Anthropic["beta"]["messages"], "create">;
 
 /**
@@ -39,9 +42,10 @@ export async function callAnthropic(
   messages: ChatMessage[],
   client: MessagesClient = new Anthropic({ apiKey: config.apiKey, timeout: 60_000 }).beta.messages,
   hints: SettingHints = ENV_HINTS,
+  options: CallOptions = {},
 ): Promise<string> {
   if (!config.apiKey) {
-    throw new ProviderError(`No Claude API key is configured. Add ${hints.key}, or choose Built-in practice.`, 400);
+    throw new ProviderError(`No Claude API key is configured. Add ${hints.key}, or switch to Offline practice in Settings.`, 400);
   }
   const { system, messages: turns } = toAnthropicRequest(messages);
   const useFallback = FALLBACK_MODELS.has(config.model);
@@ -52,7 +56,7 @@ export async function callAnthropic(
       model: config.model,
       max_tokens: 16000,
       // Short coaching replies: low effort keeps them fast and inexpensive.
-      output_config: { effort: "low" },
+      output_config: { effort: "low", ...(options.jsonSchema ? { format: { type: "json_schema" as const, schema: options.jsonSchema } } : {}) },
       system,
       messages: turns,
       ...(useFallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
@@ -62,7 +66,7 @@ export async function callAnthropic(
   }
 
   if (response.stop_reason === "refusal") {
-    throw new ProviderError("Claude declined to answer this request. Try rephrasing it, or choose Built-in practice.", 502);
+    throw new ProviderError("Claude declined to answer this request. Try rephrasing it, or switch to Offline practice in Settings.", 502);
   }
   const text = response.content
     .filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === "text")
@@ -83,7 +87,7 @@ function toProviderError(error: unknown, hints: SettingHints): ProviderError {
     return new ProviderError(`The Claude model was not found. Check ${hints.model}.`, 502);
   }
   if (error instanceof Anthropic.RateLimitError) {
-    return new ProviderError("The Claude rate limit or credit balance was reached. Try again later, or choose Built-in practice.", 502);
+    return new ProviderError("The Claude rate limit or credit balance was reached. Try again later, or switch to Offline practice in Settings.", 502);
   }
   if (error instanceof Anthropic.BadRequestError) {
     const detail = (error.error as { error?: { message?: unknown } } | undefined)?.error?.message;
@@ -93,10 +97,10 @@ function toProviderError(error: unknown, hints: SettingHints): ProviderError {
     );
   }
   if (error instanceof Anthropic.APIConnectionError) {
-    return new ProviderError("Claude could not be reached. Check your internet connection, or choose Built-in practice.", 502);
+    return new ProviderError("Claude could not be reached. Check your internet connection, or switch to Offline practice in Settings.", 502);
   }
   if (error instanceof Anthropic.APIError) {
-    return new ProviderError(`Claude returned an error (HTTP ${error.status ?? "unknown"}). You can choose Built-in practice to continue.`, 502);
+    return new ProviderError(`Claude returned an error (HTTP ${error.status ?? "unknown"}). You can switch to Offline practice in Settings.`, 502);
   }
   return new ProviderError("Unexpected error while contacting Claude.", 502);
 }

@@ -21,6 +21,8 @@ import { getDisplayName } from "../lib/display-name.ts";
 import { describeProvider, getProviderConfig } from "../lib/provider-config.ts";
 import { callAnthropic, toAnthropicRequest } from "../lib/anthropic.ts";
 import Anthropic from "@anthropic-ai/sdk";
+import { LIVE_TOPICS, START_MARKER, buildLiveMessages, parseLiveReply } from "../lib/live-coach.ts";
+import { runCoach } from "../lib/coach-runner.ts";
 
 const ids = (text) => checkSentence(text).map((f) => f.ruleId);
 
@@ -222,4 +224,48 @@ test("Claude call (MOCK client): request, text extraction, refusal, missing key,
   await assert.rejects(callAnthropic({ ...config, apiKey: "" }, [{ role: "user", content: "x" }], reply(ok)), /ANTHROPIC_API_KEY/);
   const failing = { create: async () => { throw new Anthropic.APIConnectionError({ message: "down" }); } };
   await assert.rejects(callAnthropic(config, [{ role: "user", content: "x" }], failing), (e) => e instanceof ProviderError && /could not be reached/.test(e.message));
+});
+
+test("live coach: parses structured replies and falls back to plain text", () => {
+  const turn = parseLiveReply('{"reply":"Nice! Try again?","correction_original":"I have went","correction_better":"I went","correction_why":"Past simple."}');
+  assert.equal(turn.reply, "Nice! Try again?");
+  assert.deepEqual(turn.correction, { original: "I have went", better: "I went", why: "Past simple." });
+  assert.equal(parseLiveReply('{"reply":"Good.","correction_original":"","correction_better":"","correction_why":""}').correction, null);
+  assert.deepEqual(parseLiveReply("Just text"), { reply: "Just text", correction: null });
+  assert.equal(parseLiveReply('Sure: {"reply":"Hi","correction_original":"","correction_better":"","correction_why":""}').reply, "Hi");
+});
+
+test("live coach: prompt includes name, level, topic, and start marker", () => {
+  const msgs = buildLiveMessages({ topicId: "client-status", level: "beginner", name: "Asha", history: [], input: "" });
+  assert.match(msgs[0].content, /Asha/);
+  assert.match(msgs[0].content, /Beginner/);
+  assert.match(msgs[0].content, /Client status call/);
+  assert.equal(msgs.at(-1).content, START_MARKER);
+  assert.ok(LIVE_TOPICS.length >= 8);
+});
+
+// MOCK AI: runCoach routing with a fake call function. Not real AI.
+test("runCoach (MOCK AI): live turn, summary, offline fallback", async () => {
+  let lastOptions;
+  const deps = {
+    hasKey: true,
+    modelLabel: "mock",
+    call: async (_messages, options) => {
+      lastOptions = options;
+      return options?.jsonSchema
+        ? '{"reply":"Hello!","correction_original":"","correction_better":"","correction_why":""}'
+        : "Summary text";
+    },
+  };
+  const live = await runCoach({ engine: "auto", task: "live", input: "", topicId: "free" }, deps);
+  assert.equal(live.text, "Hello!");
+  assert.ok(lastOptions.jsonSchema);
+  const summary = await runCoach({ engine: "auto", task: "live-summary", input: "", history: [{ role: "user", content: "hi" }] }, deps);
+  assert.equal(summary.text, "Summary text");
+  await assert.rejects(runCoach({ engine: "auto", task: "live-summary", input: "", history: [] }, deps), /Say something first/);
+  const offline = await runCoach({ engine: "builtin", task: "live", input: "", topicId: "interview-intro", turn: 0 }, deps);
+  assert.equal(offline.source, "builtin");
+  assert.match(offline.sections[0].items[0], /tell me a little about yourself/);
+  const noKey = await runCoach({ engine: "auto", task: "live", input: "", topicId: "free" }, { ...deps, hasKey: false });
+  assert.equal(noKey.source, "builtin");
 });

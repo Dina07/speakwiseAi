@@ -31,7 +31,7 @@ export function ResultView({ result, compact = false }: { result: CoachResult; c
           </span>
         ) : (
           <span className="tag builtin">
-            <BookOpen size={12} aria-hidden="true" /> Built-in practice
+            <BookOpen size={12} aria-hidden="true" /> Offline practice
           </span>
         )}
         <strong>{result.title}</strong>
@@ -251,7 +251,7 @@ export function GrammarCoach({ engine, prefs }: EngineProps) {
       <section className="card">
         <h3>Check your own sentence</h3>
         <p className="small muted" style={{ marginTop: 0 }}>
-          Built-in mode matches a small set of common mistake patterns and cannot confirm a sentence is correct. The AI provider can
+          Offline practice matches a small set of common mistake patterns and cannot confirm a sentence is correct. The AI coach can
           give a full review.
         </p>
         <Workbench
@@ -420,7 +420,7 @@ export function PronunciationLab({ engine, prefs }: EngineProps) {
       <section className="card">
         <h3>Get guidance for your own text</h3>
         <p className="small muted" style={{ marginTop: 0 }}>
-          Built-in mode suggests drills based on the letters in your text. The AI provider gives word-stress and linking tips from the text
+          Offline practice suggests drills based on the letters in your text. The AI coach gives word-stress and linking tips from the text
           only — it cannot hear you either.
         </p>
         <Workbench
@@ -439,7 +439,7 @@ export function PronunciationLab({ engine, prefs }: EngineProps) {
 
 /* ---------- Fluency Training ---------- */
 
-export function FluencyTraining() {
+export function FluencyTraining({ listenLang = "en-US" }: { listenLang?: string }) {
   const [topicIndex, setTopicIndex] = useState(0);
   const [duration, setDuration] = useState(60);
   const [elapsed, setElapsed] = useState(0);
@@ -450,7 +450,7 @@ export function FluencyTraining() {
   const dictation = useDictation((t) => {
     setUsedDictation(true);
     setText((prev) => (prev ? `${prev} ${t}` : t));
-  });
+  }, listenLang);
   const { stop: stopDictation } = dictation;
 
   useEffect(() => {
@@ -565,7 +565,7 @@ export function BusinessCommunication({ engine, prefs }: EngineProps) {
   return (
     <section className="card">
       <p className="small muted" style={{ marginTop: 0 }}>
-        Built-in mode measures sentence length, flags known mistake patterns, and lists useful phrases. The AI provider can rewrite the
+        Offline practice measures sentence length, flags known mistake patterns, and lists useful phrases. The AI coach can rewrite the
         message for you.
       </p>
       <Workbench
@@ -587,8 +587,8 @@ export function MeetingAnalyzer({ engine, prefs }: EngineProps) {
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="notice">
-        Only paste notes or transcripts you are allowed to share. With the AI provider, the text is sent to the configured endpoint — get
-        permission before sending confidential meeting content. Built-in mode does not analyse transcripts; it shows a self-review
+        Only paste notes or transcripts you are allowed to share. With the AI coach, the text is sent to Claude — get
+        permission before sending confidential meeting content. Offline practice does not analyse transcripts; it shows a self-review
         checklist. Audio upload is not supported.
       </div>
       <section className="card">
@@ -600,7 +600,7 @@ export function MeetingAnalyzer({ engine, prefs }: EngineProps) {
           placeholder={"Priya: Can we ship on Friday?\nMe: I think we can, but the tests are not finished.\nPriya: Okay, let's decide tomorrow."}
           submitLabel="Analyse"
           rows={10}
-          consentText="I have permission to share this content and understand it will be sent to the configured AI provider."
+          consentText="I have permission to share this content and understand it will be sent to the AI coach (Claude)."
         />
       </section>
     </div>

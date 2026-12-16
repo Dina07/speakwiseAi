@@ -1,21 +1,10 @@
-import type { CoachTask, Section } from "@/lib/practice";
+import type { CoachRequestBody, RunResult } from "@/lib/coach-runner";
 
 export type Engine = "auto" | "builtin" | "ai";
 export type FeedbackStyle = "balanced" | "gentle" | "direct";
 
-export type CoachResult =
-  | { source: "builtin"; title: string; sections: Section[]; notice: string; next?: { turn: number; done: boolean } }
-  | { source: "ai"; title: string; text: string; notice: string };
-
-export type CoachRequest = {
-  engine: Engine;
-  task: CoachTask;
-  input: string;
-  turn?: number;
-  scenarioId?: string;
-  feedbackStyle?: FeedbackStyle;
-  history?: { role: "user" | "assistant"; content: string }[];
-};
+export type CoachResult = RunResult;
+export type CoachRequest = CoachRequestBody;
 
 export type ProviderStatus = { provider: string; hasKey: boolean; local: boolean; model: string; host: string };
 

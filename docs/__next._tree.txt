@@ -1,3 +1,3 @@
-:HL["/speakwiseAi/_next/static/chunks/1ol7f-mippyes.css","style"]
+:HL["/speakwiseAi/_next/static/chunks/1fvql7-1pnekk.css","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"Cfed20qqfbDXu08bZMhQe","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"-pinYzwwcLZ3eeN2S_w_k","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

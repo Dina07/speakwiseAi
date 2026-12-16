@@ -4,17 +4,17 @@ import type { Engine, ProviderStatus } from "./coach-client";
 
 const ENGINES: { value: Engine; label: string }[] = [
   { value: "auto", label: "Automatic" },
-  { value: "builtin", label: "Built-in practice" },
-  { value: "ai", label: "AI provider" },
+  { value: "builtin", label: "Offline practice" },
+  { value: "ai", label: "AI coach" },
 ];
 
 export function describeEngine(engine: Engine, status: ProviderStatus | null): string {
-  if (engine === "builtin") return "Predefined exercises. No AI request is made and no key is needed.";
+  if (engine === "builtin") return "Set questions and exercises that work without AI. The coach can’t understand or correct you.";
   if (!status) return "Checking provider configuration…";
   if (engine === "auto") {
     return status.hasKey
       ? `A key is configured, so requests go to ${status.provider} (${status.model}). Errors are shown, not hidden.`
-      : "No API key is configured, so built-in practice is used.";
+      : "Uses the AI coach when a key is set up; otherwise offline practice. No key is set up yet.";
   }
   if (!status.hasKey && !status.local) {
     return `No API key is configured for ${status.provider}. AI requests will fail until a key is set in .env.local.`;

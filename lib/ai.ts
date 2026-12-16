@@ -1,4 +1,4 @@
-import { callAnthropic } from "./anthropic.ts";
+import { callAnthropic, type CallOptions } from "./anthropic.ts";
 import type { ChatMessage } from "./prompts.ts";
 import { isLocalEndpoint, type ProviderConfig } from "./provider-config.ts";
 import { ProviderError } from "./provider-error.ts";
@@ -7,8 +7,10 @@ export { ProviderError };
 export { buildMessages, type ChatMessage } from "./prompts.ts";
 
 /** Sends the conversation to whichever provider is configured. */
-export function callAi(config: ProviderConfig, messages: ChatMessage[]): Promise<string> {
-  return config.kind === "anthropic" ? callAnthropic(config, messages) : callProvider(config, messages);
+export function callAi(config: ProviderConfig, messages: ChatMessage[], options: CallOptions = {}): Promise<string> {
+  // OpenAI-compatible endpoints vary in structured-output support, so they get the
+  // JSON instructions in the prompt only (and the reply is parsed leniently).
+  return config.kind === "anthropic" ? callAnthropic(config, messages, undefined, undefined, options) : callProvider(config, messages);
 }
 
 
@@ -19,7 +21,7 @@ export async function callProvider(
 ): Promise<string> {
   if (!config.apiKey && !isLocalEndpoint(config.baseUrl)) {
     throw new ProviderError(
-      "No API key is configured for the external AI provider. Add OPENAI_API_KEY to .env.local, or choose Built-in practice.",
+      "No API key is configured for the external AI provider. Add OPENAI_API_KEY to .env.local, or switch to Offline practice in Settings.",
       400,
     );
   }
@@ -36,7 +38,7 @@ export async function callProvider(
     });
   } catch (error) {
     const reason = error instanceof Error && error.name === "TimeoutError" ? "timed out" : "could not be reached";
-    throw new ProviderError(`The AI provider ${reason}. Check OPENAI_BASE_URL and your network, or choose Built-in practice.`, 502);
+    throw new ProviderError(`The AI provider ${reason}. Check OPENAI_BASE_URL and your network, or switch to Offline practice in Settings.`, 502);
   }
 
   if (!response.ok) {
@@ -48,7 +50,7 @@ export async function callProvider(
           : response.status === 429
             ? "The provider rate limit or quota was reached."
             : "The provider returned an error.";
-    throw new ProviderError(`${hint} (HTTP ${response.status}) You can choose Built-in practice to continue.`, 502);
+    throw new ProviderError(`${hint} (HTTP ${response.status}) You can switch to Offline practice in Settings.`, 502);
   }
 
   let data: unknown;
