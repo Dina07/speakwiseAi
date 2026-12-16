@@ -229,3 +229,79 @@ export function listenForTurn(options: {
     },
   };
 }
+
+/* ---------- Continuous transcription (Listen & Review) ---------- */
+
+export type TranscriberHandle = { stop: () => void };
+
+const FATAL_ERRORS = new Set(["not-allowed", "service-not-allowed", "audio-capture", "language-not-supported"]);
+
+/**
+ * Transcribes continuously until stop() is called. Browsers end recognition
+ * sessions after a while, so it restarts automatically. Each finished
+ * sentence is reported with its start and end time (ms since epoch).
+ */
+export function startTranscriber(options: {
+  lang: string;
+  onFinal: (text: string, start: number, end: number) => void;
+  onInterim: (text: string) => void;
+  onError: (message: string) => void;
+}): TranscriberHandle | null {
+  const Ctor = getRecognitionCtor();
+  if (!Ctor) return null;
+  let running = true;
+  let recognition: Recognition | null = null;
+  let segmentStart: number | null = null;
+  let restartTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const begin = () => {
+    if (!running) return;
+    const rec = new Ctor();
+    rec.lang = options.lang;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = (event) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        const now = Date.now();
+        if (segmentStart === null) segmentStart = now;
+        if (result.isFinal) {
+          const text = result[0].transcript.trim();
+          if (text) options.onFinal(text, segmentStart, now);
+          segmentStart = null;
+        } else {
+          interim += result[0].transcript;
+        }
+      }
+      options.onInterim(interim.trim());
+    };
+    rec.onerror = (event) => {
+      if (FATAL_ERRORS.has(event.error)) {
+        running = false;
+        options.onError(RECOGNITION_ERRORS[event.error] ?? `Speech recognition error: ${event.error}`);
+      }
+      // Other errors (no-speech, network blips, aborted) are followed by onend and a restart.
+    };
+    rec.onend = () => {
+      options.onInterim("");
+      segmentStart = null;
+      if (running) restartTimer = setTimeout(begin, 250);
+    };
+    recognition = rec;
+    try {
+      rec.start();
+    } catch {
+      restartTimer = setTimeout(begin, 1000);
+    }
+  };
+
+  begin();
+  return {
+    stop: () => {
+      running = false;
+      clearTimeout(restartTimer);
+      recognition?.stop();
+    },
+  };
+}

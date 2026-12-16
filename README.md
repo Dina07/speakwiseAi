@@ -72,6 +72,8 @@ Azure OpenAI: use the resource's `/openai/v1` root as `OPENAI_BASE_URL` and the 
 | Grammar Coach | 6 lessons with rules, examples, 18 exercises with exact answer checking; pattern checker for 15 common mistakes plus 3 regional-usage clarity notes | Full text review |
 | Vocabulary Builder | 24 workplace words across 5 topics: meaning, example, Listen, meaning quiz, a check that your sentence contains the word | Explain any word or improve a sentence |
 | **Live Coach** (home) | Hands-free voice loop with fixed questions or fixed scenario lines (cannot correct you) | Hands-free spoken conversation on 8 topics/workplace roleplays: replies aloud, corrects one mistake per turn with a correction card, asks you to repeat, end-of-session summary |
+| **Listen & Review** | Listens to a stand-up, meeting or conversation until you press Stop (consent required). Measures your talk time, words per minute, share of words, filler words and hedges from the transcript, and runs the pattern checker on your lines | Adds a coaching review of your own lines: summary, what you did well (with quotes), where to improve (with better versions), grammar fixes, useful phrases, next steps |
+| First-run setup | Asks for your name, stored in this browser | Also asks for a Claude API key, checks it and stores it in this browser only. Skipped automatically if the server already has a key |
 | Pronunciation Lab | 5 drills with model audio from browser speech synthesis | Word-stress and linking tips **from text only** |
 | Fluency Training | Timed talk with live dictation; word count and words-per-minute calculated from the recognized text | — |
 | Business Communication | Sentence-length measurements, pattern check, phrase bank | Rewrite with explanations |
@@ -85,7 +87,8 @@ Voice input uses the browser's speech recognition where supported (Chrome, Edge)
 - The built-in grammar checker matches known patterns only. "No match" does not mean the text is correct.
 - Built-in scenarios and conversation prompts are fixed and do not react to what you say. Your replies are not assessed.
 - **No pronunciation or accent assessment.** No audio is analysed by SpeakWise. The AI only receives text.
-- Built-in mode does not analyse meeting transcripts. No audio upload.
+- Built-in mode does not give a coaching review of meeting transcripts, only measurements and pattern checks. No audio upload.
+- Listen & Review relies on browser speech recognition, which cannot tell voices apart. In "Everyone in the room" mode you mark your own turns with the "I'm speaking" toggle (Space key) or by flipping a line's label; feedback is only given on lines marked as yours. Transcripts are kept in memory only and are gone when you discard them or close the tab.
 - **Nothing is saved**: no database, session history, mistake history, scores, or analytics. Dashboard, Mistake History, and Progress Analytics show empty states rather than invented data. The Learning Plan is a general routine, not personalised.
 - No accounts, Prisma/PostgreSQL, PDF reports, cloud audio storage, or Teams integration.
 - The browser UI has been type-checked, linted, built, and smoke-tested over HTTP, but there is no end-to-end browser test suite. Microphone behaviour depends on the browser and permissions.

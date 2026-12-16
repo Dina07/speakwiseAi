@@ -965,3 +965,259 @@ ul.clean li + li {
     animation: none;
   }
 }
+
+/* ================= Onboarding ================= */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(5, 8, 15, 0.75);
+  backdrop-filter: blur(3px);
+}
+
+.modal {
+  width: min(480px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  display: grid;
+  gap: 14px;
+  padding: 26px;
+  border-radius: 18px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.modal h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.modal a {
+  color: var(--accent);
+}
+
+.steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+
+/* ================= Listen & Review ================= */
+
+.field-label {
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.chip[aria-checked="true"] {
+  border-color: var(--accent);
+  background: rgba(110, 168, 255, 0.16);
+}
+
+.topic strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.check.consent {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.rec-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: blink 1.2s ease-in-out infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.timer-sm {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.speaking-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 18px;
+  border-radius: 16px;
+  border: 2px dashed var(--border);
+  background: var(--panel);
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.speaking-toggle.on {
+  border-style: solid;
+  border-color: var(--ok);
+  background: rgba(90, 209, 154, 0.14);
+  color: var(--ok);
+}
+
+.seg {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.seg.live {
+  color: var(--muted);
+  font-style: italic;
+  padding-left: 98px;
+}
+
+.seg .who {
+  flex-shrink: 0;
+  width: 62px;
+  padding: 2px 0;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+}
+
+.seg .who.me {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(110, 168, 255, 0.12);
+}
+
+.seg .when {
+  flex-shrink: 0;
+  width: 36px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.stat-card {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.hero-lite {
+  font-size: 17px;
+  background: linear-gradient(135deg, rgba(110, 168, 255, 0.12), rgba(155, 123, 255, 0.08));
+}
+
+.card.good h3 {
+  color: var(--ok);
+}
+
+.card.improve h3 {
+  color: var(--warn);
+}
+
+.feedback {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.feedback li {
+  display: grid;
+  gap: 4px;
+}
+
+.feedback q {
+  display: block;
+  color: var(--muted);
+  font-style: italic;
+  font-size: 14px;
+}
+
+.feedback .label {
+  display: inline-block;
+  min-width: 64px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--warn);
+}
+
+.feedback .label.ok {
+  color: var(--ok);
+}
+
+.feedback q::before,
+.feedback q::after {
+  content: "\201C";
+}
+
+.feedback q::after {
+  content: "\201D";
+}
+
+details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+@media (max-width: 820px) {
+  .seg.live {
+    padding-left: 4px;
+  }
+
+  .seg .when {
+    display: none;
+  }
+
+  .modal {
+    padding: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rec-dot {
+    animation: none;
+  }
+}

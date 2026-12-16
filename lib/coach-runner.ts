@@ -4,13 +4,14 @@
  */
 import type { CallOptions } from "./anthropic.ts";
 import { LIVE_SCHEMA, buildLiveMessages, buildSummaryMessages, liveBuiltIn, parseLiveReply, type LiveCorrection, type LiveLevel } from "./live-coach.ts";
+import { REVIEW_SCHEMA, buildReviewMessages, computeStats, offlineGrammar, parseReview, type ReviewAnalysis, type ReviewStats, type Segment } from "./review.ts";
 import { builtInRespond, type BuiltInResult, type CoachTask } from "./practice.ts";
 import { buildMessages, type ChatMessage } from "./prompts.ts";
 import { ProviderError } from "./provider-error.ts";
 
 export type CoachRequestBody = {
   engine: "auto" | "builtin" | "ai";
-  task: CoachTask | "live" | "live-summary";
+  task: CoachTask | "live" | "live-summary" | "review";
   input: string;
   turn?: number;
   scenarioId?: string;
@@ -19,10 +20,21 @@ export type CoachRequestBody = {
   name?: string;
   feedbackStyle?: "balanced" | "gentle" | "direct";
   history?: { role: "user" | "assistant"; content: string }[];
+  segments?: Segment[];
+  contextId?: string;
+  focus?: string;
 };
 
 export type AiResult = { source: "ai"; title: string; text: string; correction?: LiveCorrection | null; notice: string };
-export type RunResult = BuiltInResult | AiResult;
+export type ReviewResult = {
+  source: "review";
+  ai: boolean;
+  stats: ReviewStats;
+  analysis: ReviewAnalysis | null;
+  offlineGrammar: { said: string; better: string; why: string }[];
+  notice: string;
+};
+export type RunResult = BuiltInResult | AiResult | ReviewResult;
 
 export type RunDeps = {
   hasKey: boolean;
@@ -44,6 +56,27 @@ export async function runCoach(req: CoachRequestBody, deps: RunDeps): Promise<Ru
     );
     const turn = parseLiveReply(raw);
     return { source: "ai", title: "Coach", text: turn.reply, correction: turn.correction, notice };
+  }
+
+  if (req.task === "review") {
+    const segments = (req.segments ?? []).filter((s) => s.text.trim());
+    if (!segments.length) throw new ProviderError("Nothing was transcribed, so there is nothing to review.", 400);
+    const stats = computeStats(segments);
+    if (!useAi) {
+      return {
+        source: "review",
+        ai: false,
+        stats,
+        analysis: null,
+        offlineGrammar: offlineGrammar(segments),
+        notice: "Offline review: measured numbers and a few common-mistake patterns only. Turn on the AI coach for a full review.",
+      };
+    }
+    const raw = await deps.call(buildReviewMessages({ name, contextId: req.contextId ?? "conversation", focus: req.focus ?? "", segments }), {
+      jsonSchema: REVIEW_SCHEMA as unknown as Record<string, unknown>,
+      effort: "medium",
+    });
+    return { source: "review", ai: true, stats, analysis: parseReview(raw), offlineGrammar: [], notice };
   }
 
   if (req.task === "live-summary") {

@@ -11,7 +11,7 @@ export type SettingHints = { key: string; model: string };
 const ENV_HINTS: SettingHints = { key: "ANTHROPIC_API_KEY in .env.local", model: "ANTHROPIC_MODEL in .env.local" };
 
 /** jsonSchema: ask for structured JSON output that matches this schema. */
-export type CallOptions = { jsonSchema?: Record<string, unknown> };
+export type CallOptions = { jsonSchema?: Record<string, unknown>; effort?: "low" | "medium" | "high" };
 
 type MessagesClient = Pick<Anthropic["beta"]["messages"], "create">;
 
@@ -56,7 +56,7 @@ export async function callAnthropic(
       model: config.model,
       max_tokens: 16000,
       // Short coaching replies: low effort keeps them fast and inexpensive.
-      output_config: { effort: "low", ...(options.jsonSchema ? { format: { type: "json_schema" as const, schema: options.jsonSchema } } : {}) },
+      output_config: { effort: options.effort ?? "low", ...(options.jsonSchema ? { format: { type: "json_schema" as const, schema: options.jsonSchema } } : {}) },
       system,
       messages: turns,
       ...(useFallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),

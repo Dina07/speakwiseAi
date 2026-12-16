@@ -23,6 +23,7 @@ import { callAnthropic, toAnthropicRequest } from "../lib/anthropic.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { LIVE_TOPICS, START_MARKER, buildLiveMessages, parseLiveReply } from "../lib/live-coach.ts";
 import { runCoach } from "../lib/coach-runner.ts";
+import { buildReviewMessages, computeStats, parseReview } from "../lib/review.ts";
 
 const ids = (text) => checkSentence(text).map((f) => f.ruleId);
 
@@ -268,4 +269,49 @@ test("runCoach (MOCK AI): live turn, summary, offline fallback", async () => {
   assert.match(offline.sections[0].items[0], /tell me a little about yourself/);
   const noKey = await runCoach({ engine: "auto", task: "live", input: "", topicId: "free" }, { ...deps, hasKey: false });
   assert.equal(noKey.source, "builtin");
+});
+
+test("review stats: turns, words, rate, share, fillers (arithmetic only)", () => {
+  const segs = [
+    { speaker: "others", text: "Can you give us an update", start: 0, end: 2000 },
+    { speaker: "me", text: "um yesterday I basically fixed the bug", start: 3000, end: 8000 },
+    { speaker: "me", text: "and um today I will test it", start: 8000, end: 13000 },
+    { speaker: "others", text: "Great thanks", start: 14000, end: 15000 },
+  ];
+  const stats = computeStats(segs);
+  assert.equal(stats.myTurns, 1);
+  assert.equal(stats.myWords, 14);
+  assert.equal(stats.othersWords, 8);
+  assert.equal(stats.mySpeakingSeconds, 10);
+  assert.equal(stats.myWordsPerMinute, 84);
+  assert.equal(stats.myShareOfWords, 64);
+  assert.equal(stats.totalSeconds, 15);
+  assert.deepEqual(stats.fillers.find((f) => f.phrase === "um"), { phrase: "um", count: 2 });
+  assert.equal(computeStats([{ speaker: "me", text: "hi", start: 0, end: 1000 }]).myWordsPerMinute, null);
+});
+
+test("review prompt: labels speakers and refuses to attribute when no ME lines", () => {
+  const withMe = buildReviewMessages({ name: "Asha", contextId: "standup", focus: "being concise", segments: [{ speaker: "me", text: "I fixed it", start: 0, end: 1000 }] });
+  assert.match(withMe[1].content, /ME: I fixed it/);
+  assert.match(withMe[0].content, /being concise/);
+  assert.match(withMe[0].content, /stand-up/);
+  const noMe = buildReviewMessages({ name: "Asha", contextId: "meeting", focus: "", segments: [{ speaker: "others", text: "hello", start: 0, end: 1000 }] });
+  assert.match(noMe[0].content, /No lines are marked ME/);
+});
+
+test("review parsing and runCoach (MOCK AI + offline)", async () => {
+  const parsed = parseReview('{"summary":"Good","did_well":[{"point":"Clear","example":"I fixed it"}],"improve":[],"grammar":[],"phrases":["Let me summarise"],"next_steps":[]}');
+  assert.equal(parsed.did_well[0].example, "I fixed it");
+  assert.equal(parseReview("not json").summary, "not json");
+  const segments = [{ speaker: "me", text: "He don't know the answer", start: 0, end: 2000 }];
+  const offline = await runCoach({ engine: "builtin", task: "review", input: "", segments }, { hasKey: false, modelLabel: "x", call: async () => "" });
+  assert.equal(offline.source, "review");
+  assert.equal(offline.ai, false);
+  assert.equal(offline.offlineGrammar[0].better, "He doesn't");
+  let opts;
+  const ai = await runCoach({ engine: "auto", task: "review", input: "", segments }, { hasKey: true, modelLabel: "mock", call: async (_m, o) => { opts = o; return '{"summary":"S","did_well":[],"improve":[],"grammar":[],"phrases":[],"next_steps":[]}'; } });
+  assert.equal(ai.analysis.summary, "S");
+  assert.equal(opts.effort, "medium");
+  assert.ok(opts.jsonSchema);
+  await assert.rejects(runCoach({ engine: "auto", task: "review", input: "", segments: [] }, { hasKey: true, modelLabel: "m", call: async () => "" }), /Nothing was transcribed/);
 });

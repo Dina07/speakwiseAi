@@ -6,7 +6,7 @@ import { ProviderError } from "@/lib/provider-error";
 
 const requestSchema = z.object({
   engine: z.enum(["auto", "builtin", "ai"]),
-  task: z.enum(["conversation", "roleplay", "grammar", "vocabulary", "pronunciation", "meeting", "business", "live", "live-summary"]),
+  task: z.enum(["conversation", "roleplay", "grammar", "vocabulary", "pronunciation", "meeting", "business", "live", "live-summary", "review"]),
   input: z.string().max(20_000),
   turn: z.number().int().min(0).max(100).optional(),
   scenarioId: z.string().max(64).optional(),
@@ -18,6 +18,12 @@ const requestSchema = z.object({
     .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(8_000) }))
     .max(80)
     .optional(),
+  segments: z
+    .array(z.object({ speaker: z.enum(["me", "others"]), text: z.string().max(4_000), start: z.number(), end: z.number() }))
+    .max(3_000)
+    .optional(),
+  contextId: z.string().max(32).optional(),
+  focus: z.string().max(300).optional(),
 });
 
 /** Secret-free provider status for the UI. Never includes the key. */

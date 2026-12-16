@@ -1,9 +1,9 @@
-import type { CoachRequestBody, RunResult } from "@/lib/coach-runner";
+import type { CoachRequestBody, ReviewResult, RunResult } from "@/lib/coach-runner";
 
 export type Engine = "auto" | "builtin" | "ai";
 export type FeedbackStyle = "balanced" | "gentle" | "direct";
 
-export type CoachResult = RunResult;
+export type CoachResult = Exclude<RunResult, ReviewResult>;
 export type CoachRequest = CoachRequestBody;
 
 export type ProviderStatus = { provider: string; hasKey: boolean; local: boolean; model: string; host: string };
@@ -50,8 +50,21 @@ export function browserStatus(): ProviderStatus {
   return { provider: "Claude (Anthropic)", hasKey: getBrowserKey().length > 0, local: false, model: getBrowserModel(), host: "api.anthropic.com" };
 }
 
-export async function postCoach(request: CoachRequest): Promise<CoachResult> {
-  if (STATIC_SITE) {
+/*
+ * Where AI requests go: the static site always runs them in the browser. The
+ * laptop version uses its server (key in .env.local), unless the server has no
+ * key and one was saved in this browser during setup.
+ */
+let serverHasKey = true;
+export function setServerHasKey(value: boolean) {
+  serverHasKey = value;
+}
+export function usesBrowserKey(): boolean {
+  return STATIC_SITE || (!serverHasKey && getBrowserKey().length > 0);
+}
+
+async function send(request: CoachRequest): Promise<RunResult> {
+  if (usesBrowserKey()) {
     const { runInBrowser } = await import("./static-coach");
     return runInBrowser(request);
   }
@@ -65,11 +78,23 @@ export async function postCoach(request: CoachRequest): Promise<CoachResult> {
   } catch {
     throw new Error("Could not reach the SpeakWise server. Is it still running?");
   }
-  const data = (await response.json().catch(() => null)) as (CoachResult & { error?: string }) | null;
+  const data = (await response.json().catch(() => null)) as (RunResult & { error?: string }) | null;
   if (!response.ok || !data || data.error) {
     throw new Error(data?.error ?? `Request failed (HTTP ${response.status}).`);
   }
   return data;
+}
+
+export async function postCoach(request: CoachRequest): Promise<CoachResult> {
+  const result = await send(request);
+  if (result.source === "review") throw new Error("Unexpected review result.");
+  return result;
+}
+
+export async function postReview(request: Omit<CoachRequest, "task" | "input">): Promise<ReviewResult> {
+  const result = await send({ ...request, task: "review", input: "" });
+  if (result.source !== "review") throw new Error("Unexpected result.");
+  return result;
 }
 
 /** Plain text version of a result, used for speech synthesis and chat history. */

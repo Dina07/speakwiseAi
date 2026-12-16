@@ -4,6 +4,7 @@ import {
   AudioLines,
   BookOpen,
   Briefcase,
+  Ear,
   Menu,
   Mic,
   Settings as SettingsIcon,
@@ -21,17 +22,21 @@ import {
   STATIC_SITE,
   browserStatus,
   clearSettings,
+  getBrowserKey,
   getBrowserModel,
   readSetting,
   setBrowserKey,
   setBrowserModel,
+  setServerHasKey,
   writeSetting,
   type Engine,
   type FeedbackStyle,
   type ProviderStatus,
 } from "./coach-client";
 import { EngineSelect } from "./engine-select";
+import { ListenReview } from "./listen-review";
 import { LiveCoach } from "./live-coach";
+import { Onboarding } from "./onboarding";
 import { speakAsync, useVoices } from "./speech";
 import {
   BusinessCommunication,
@@ -42,12 +47,13 @@ import {
   VocabularyBuilder,
 } from "./workbench";
 
-type PageId = "coach" | "grammar" | "vocabulary" | "pronunciation" | "fluency" | "business" | "meeting" | "progress" | "settings";
+type PageId = "coach" | "review" | "grammar" | "vocabulary" | "pronunciation" | "fluency" | "business" | "meeting" | "progress" | "settings";
 
 type PageInfo = { id: PageId; label: string; icon: LucideIcon; blurb: string; group: "talk" | "practice" | "you" };
 
 const PAGES: PageInfo[] = [
   { id: "coach", label: "Live Coach", icon: Mic, blurb: "Talk with your coach. It listens, replies, and helps you fix mistakes.", group: "talk" },
+  { id: "review", label: "Listen & Review", icon: Ear, blurb: "Let SpeakWise listen to a meeting or conversation, then see what you did well and what to improve.", group: "talk" },
   { id: "grammar", label: "Grammar", icon: SpellCheck, blurb: "Short lessons, quick exercises, and a sentence checker.", group: "practice" },
   { id: "vocabulary", label: "Vocabulary", icon: BookOpen, blurb: "Useful workplace words with meanings and a quiz.", group: "practice" },
   { id: "pronunciation", label: "Pronunciation", icon: AudioLines, blurb: "Listen to model phrases and practise tricky sounds.", group: "practice" },
@@ -107,6 +113,19 @@ export function SpeakWiseApp({ displayName }: { displayName: string }) {
   const [engine, setEngine] = useState<Engine>("auto");
   const [status, setStatus] = useState<ProviderStatus | null>(null);
   const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFS);
+  const [serverStatus, setServerStatus] = useState<ProviderStatus | null>(null);
+  const [onboarding, setOnboarding] = useState(false);
+
+  /** Server key wins on the laptop; otherwise a key saved in this browser. */
+  const applyStatus = (server: ProviderStatus | null) => {
+    if (STATIC_SITE) {
+      setStatus(browserStatus());
+      return;
+    }
+    setServerStatus(server);
+    setServerHasKey(server?.hasKey ?? false);
+    setStatus(server && !server.hasKey && getBrowserKey() ? browserStatus() : server);
+  };
 
   useEffect(() => {
     // Browser-only settings are loaded after hydration to avoid a server/client mismatch.
@@ -126,15 +145,25 @@ export function SpeakWiseApp({ displayName }: { displayName: string }) {
       pauseMs: Number(readSetting("pauseMs", PAUSES.map((p) => String(p.ms)), "2500")),
       name,
     });
+    let onboarded = false;
+    try {
+      onboarded = window.localStorage.getItem("speakwise.onboarded") === "yes";
+    } catch {
+      onboarded = true; // storage unavailable: don't block the app with a setup screen
+    }
     if (STATIC_SITE) {
-      setStatus(browserStatus());
+      applyStatus(null);
+      setOnboarding(!onboarded);
       return;
     }
     /* eslint-enable react-hooks/set-state-in-effect */
     fetch("/api/coach")
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: ProviderStatus | null) => setStatus(data))
-      .catch(() => setStatus(null));
+      .then((data: ProviderStatus | null) => {
+        applyStatus(data);
+        setOnboarding(!onboarded);
+      })
+      .catch(() => applyStatus(null));
   }, []);
 
   const changeEngine = (value: Engine) => {
@@ -210,6 +239,7 @@ export function SpeakWiseApp({ displayName }: { displayName: string }) {
           </button>
         </header>
 
+        {page === "review" && <ListenReview name={name} engine={engine} prefs={prefs} status={status} onOpenSettings={() => go("settings")} />}
         {page === "coach" && <LiveCoach name={name} engine={engine} prefs={prefs} status={status} onOpenSettings={() => go("settings")} />}
         {page === "pronunciation" && <PronunciationLab engine={engine} prefs={prefs} />}
         {page === "grammar" && <GrammarCoach engine={engine} prefs={prefs} />}
@@ -226,10 +256,23 @@ export function SpeakWiseApp({ displayName }: { displayName: string }) {
             engine={engine}
             onEngineChange={changeEngine}
             status={status}
-            onKeyChange={() => setStatus(browserStatus())}
+            onKeyChange={() => applyStatus(serverStatus)}
+            showBrowserKey={STATIC_SITE || !(serverStatus?.hasKey ?? false)}
           />
         )}
       </main>
+      {onboarding && (
+        <Onboarding
+          defaultName={prefs.name.trim() || displayName}
+          needsKey={STATIC_SITE ? !getBrowserKey() : !(serverStatus?.hasKey ?? false) && !getBrowserKey()}
+          onDone={(chosenName) => {
+            writeSetting("onboarded", "yes");
+            updatePrefs({ ...prefs, name: chosenName });
+            applyStatus(serverStatus);
+            setOnboarding(false);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -277,10 +320,12 @@ function SettingsPage({
   onEngineChange,
   status,
   onKeyChange,
+  showBrowserKey,
 }: {
   displayName: string;
   prefs: Preferences;
   onChange: (prefs: Preferences) => void;
+  showBrowserKey: boolean;
   engine: Engine;
   onEngineChange: (engine: Engine) => void;
   status: ProviderStatus | null;
@@ -301,7 +346,7 @@ function SettingsPage({
       <section className="card stack">
         <h3>AI coach</h3>
         <EngineSelect value={engine} onChange={onEngineChange} status={status} />
-        {STATIC_SITE ? (
+        {showBrowserKey ? (
           <BrowserKeyCard status={status} onKeyChange={onKeyChange} />
         ) : (
           <p className="small muted" style={{ margin: 0 }}>
